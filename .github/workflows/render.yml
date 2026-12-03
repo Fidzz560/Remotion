@@ -1,7 +1,7 @@
 name: Render Lyric Video
 
 on:
-  workflow_dispatch: # Memungkinkan render manual via tab Actions di GitHub
+  workflow_dispatch:
   push:
     branches: [ main, master ]
 
@@ -18,13 +18,12 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: '20'
-          cache: 'npm'
 
       - name: Install dependencies
-        run: npm ci
+        run: npm install
 
       - name: Render video using Remotion
-        # Pastikan ID komposisi ('Root') sesuai dengan yang ada di src/Root.tsx Anda
+        # Pastikan ID komposisi ('Root') sesuai dengan yang terdaftar di src/Root.tsx
         run: npx remotion render Root out/lyric-video.mp4
 
       - name: Upload rendered video artifact
