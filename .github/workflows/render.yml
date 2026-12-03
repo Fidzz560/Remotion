@@ -8,7 +8,7 @@ on:
 jobs:
   render:
     runs-on: ubuntu-24.04
-    timeout-minutes: 60
+    timeout-minutes: 90
 
     steps:
       - name: Checkout
@@ -19,7 +19,7 @@ jobs:
         with:
           node-version: 20
 
-      - name: Install system dependencies (Chrome + ffmpeg libs)
+      - name: Install system dependencies
         run: |
           sudo apt-get update
           sudo apt-get install -y \
@@ -27,17 +27,18 @@ jobs:
             libasound2t64 libxrandr2 libxkbcommon-dev libxfixes3 \
             libxcomposite1 libxdamage1 libpango-1.0-0 libcairo2 libcups2 unzip
 
-      - name: Siapkan proyek (unzip otomatis jika ada ZIP)
+      - name: Siapkan proyek (unzip otomatis jika ada ZIP di root)
         id: prep
         run: |
-          if [ -f lyric-video.zip ]; then
+          ZIP=$(ls *.zip 2>/dev/null | head -n 1 || true)
+          if [ -n "$ZIP" ]; then
             mkdir -p build
-            unzip -q lyric-video.zip -d build
-            DIR="build/lyric-video"
+            unzip -q "$ZIP" -d build
+            DIR=$(dirname "$(find build -maxdepth 3 -name package.json -not -path '*/node_modules/*' | head -n 1)")
           elif [ -f package.json ]; then
             DIR="."
           else
-            echo "Tidak menemukan lyric-video.zip atau package.json" && exit 1
+            echo "Tidak menemukan ZIP atau package.json" && exit 1
           fi
           echo "dir=$DIR" >> "$GITHUB_OUTPUT"
           ls -la "$DIR" "$DIR/public"
