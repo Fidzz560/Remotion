@@ -1,4 +1,4 @@
-name: Render Remotion Video
+name: Render Lyric Video
 
 on:
   workflow_dispatch:
@@ -7,9 +7,11 @@ on:
 
 jobs:
   render:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+
     steps:
-      - name: Checkout repository
+      - name: Checkout
         uses: actions/checkout@v4
 
       - name: Setup Node.js
@@ -17,29 +19,46 @@ jobs:
         with:
           node-version: 20
 
-      - name: Unzip proyek
-        id: proj
+      - name: Install system dependencies (Chrome + ffmpeg libs)
         run: |
-          ZIP=$(find . -maxdepth 3 -name 'lyric-code-video.zip' | head -n1)
-          if [ -z "$ZIP" ]; then
-            echo "lyric-code-video.zip tidak ditemukan. Isi repo:"
-            ls -la
-            exit 1
+          sudo apt-get update
+          sudo apt-get install -y \
+            libnss3 libdbus-1-3 libatk1.0-0 libatk-bridge2.0-0 libgbm-dev \
+            libasound2t64 libxrandr2 libxkbcommon-dev libxfixes3 \
+            libxcomposite1 libxdamage1 libpango-1.0-0 libcairo2 libcups2 unzip
+
+      - name: Siapkan proyek (unzip otomatis jika ada ZIP)
+        id: prep
+        run: |
+          if [ -f lyric-video.zip ]; then
+            mkdir -p build
+            unzip -q lyric-video.zip -d build
+            DIR="build/lyric-video"
+          elif [ -f package.json ]; then
+            DIR="."
+          else
+            echo "Tidak menemukan lyric-video.zip atau package.json" && exit 1
           fi
-          unzip -oq "$ZIP" -d project
-          PKG=$(find project -maxdepth 2 -name package.json | head -n1)
-          echo "dir=$(dirname "$PKG")" >> "$GITHUB_OUTPUT"
+          echo "dir=$DIR" >> "$GITHUB_OUTPUT"
+          ls -la "$DIR" "$DIR/public"
 
       - name: Install dependencies
-        working-directory: ${{ steps.proj.outputs.dir }}
+        working-directory: ${{ steps.prep.outputs.dir }}
         run: npm install
 
-      - name: Render video using Remotion
-        working-directory: ${{ steps.proj.outputs.dir }}
-        run: npm run render
+      - name: Download browser untuk Remotion
+        working-directory: ${{ steps.prep.outputs.dir }}
+        run: npx remotion browser ensure
 
-      - name: Upload rendered video artifact
+      - name: Render video
+        working-directory: ${{ steps.prep.outputs.dir }}
+        run: |
+          mkdir -p out
+          npx remotion render LyricVideo out/lyric.mp4 --codec=h264 --concurrency=2
+
+      - name: Upload hasil MP4
         uses: actions/upload-artifact@v4
         with:
-          name: lyric-code-video
-          path: ${{ steps.proj.outputs.dir }}/out/lyric-code.mp4
+          name: lyric-video-mp4
+          path: ${{ steps.prep.outputs.dir }}/out/lyric.mp4
+          if-no-files-found: error
