@@ -1,15 +1,13 @@
-name: Render Lyric Video
+name: Render Remotion Video
 
 on:
   workflow_dispatch:
   push:
-    branches: [ main, master ]
+    branches: [main]
 
 jobs:
   render:
-    name: Render Remotion Video
     runs-on: ubuntu-latest
-    
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -17,17 +15,31 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: '20'
+          node-version: 20
+
+      - name: Unzip proyek
+        id: proj
+        run: |
+          ZIP=$(find . -maxdepth 3 -name 'lyric-code-video.zip' | head -n1)
+          if [ -z "$ZIP" ]; then
+            echo "lyric-code-video.zip tidak ditemukan. Isi repo:"
+            ls -la
+            exit 1
+          fi
+          unzip -oq "$ZIP" -d project
+          PKG=$(find project -maxdepth 2 -name package.json | head -n1)
+          echo "dir=$(dirname "$PKG")" >> "$GITHUB_OUTPUT"
 
       - name: Install dependencies
+        working-directory: ${{ steps.proj.outputs.dir }}
         run: npm install
 
       - name: Render video using Remotion
-        # Pastikan ID komposisi ('Root') sesuai dengan yang terdaftar di src/Root.tsx
-        run: npx remotion render Root out/lyric-video.mp4
+        working-directory: ${{ steps.proj.outputs.dir }}
+        run: npm run render
 
       - name: Upload rendered video artifact
         uses: actions/upload-artifact@v4
         with:
-          name: lyric-video-output
-          path: out/lyric-video.mp4
+          name: lyric-code-video
+          path: ${{ steps.proj.outputs.dir }}/out/lyric-code.mp4
